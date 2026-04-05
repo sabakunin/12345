@@ -1,0 +1,622 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>CryptoBot</title>
+<script src="https://telegram.org/js/telegram-web-app.js"></script>
+<style>
+@import url('https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@300;400;500;600;700;800&family=JetBrains+Mono:wght@400;600&display=swap');
+
+:root {
+  --yellow:   #F5C518;
+  --yellow2:  #FFD84D;
+  --green:    #00E676;
+  --green2:   #69FF9A;
+  --red:      #FF1744;
+  --red2:     #FF6B6B;
+  --black:    #080A0F;
+  --black2:   #0D1017;
+  --black3:   #111620;
+  --glass:    rgba(255,255,255,0.04);
+  --glass2:   rgba(255,255,255,0.07);
+  --border:   rgba(255,255,255,0.08);
+  --border2:  rgba(245,197,24,0.25);
+  --text:     #F0F2FF;
+  --text2:    #7A8499;
+  --text3:    #4A5268;
+  --nav-h:    70px;
+  --radius:   22px;
+  --radius2:  16px;
+}
+
+*{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
+html,body{width:100%;min-height:100vh;background:var(--black);color:var(--text);font-family:'Space Grotesk',system-ui,sans-serif;overflow-x:hidden;padding-bottom:calc(var(--nav-h) + 16px);}
+
+/* ====== ANIMATED BG ====== */
+.bg-canvas{position:fixed;inset:0;z-index:0;overflow:hidden;pointer-events:none;}
+.orb{position:absolute;border-radius:50%;filter:blur(80px);opacity:0.16;animation:orbFloat 12s ease-in-out infinite;}
+.orb1{width:420px;height:420px;background:var(--yellow);top:-120px;left:-100px;animation-duration:14s;}
+.orb2{width:300px;height:300px;background:var(--green);bottom:-100px;right:-80px;animation-delay:-5s;animation-duration:10s;}
+.orb3{width:200px;height:200px;background:var(--red);top:45%;left:35%;animation-delay:-3s;animation-duration:16s;opacity:0.12;}
+.orb4{width:240px;height:240px;background:var(--yellow2);bottom:25%;left:-60px;animation-delay:-8s;animation-duration:11s;opacity:0.08;}
+@keyframes orbFloat{0%,100%{transform:translate(0,0) scale(1);}33%{transform:translate(40px,-35px) scale(1.07);}66%{transform:translate(-25px,20px) scale(0.94);}}
+.bg-grid{position:absolute;inset:0;background-image:linear-gradient(rgba(245,197,24,0.035) 1px,transparent 1px),linear-gradient(90deg,rgba(245,197,24,0.035) 1px,transparent 1px);background-size:48px 48px;}
+.star{position:absolute;border-radius:50%;background:#fff;animation:starPulse var(--dur,3s) ease-in-out infinite;animation-delay:var(--dly,0s);}
+@keyframes starPulse{0%,100%{opacity:.1;transform:scale(1);}50%{opacity:.55;transform:scale(1.4);}}
+
+/* ====== PAGES ====== */
+.page{display:none;position:relative;z-index:1;padding:14px 14px 0;}
+.page.active{display:block;animation:pgIn .32s cubic-bezier(.4,0,.2,1);}
+@keyframes pgIn{from{opacity:0;transform:translateY(14px);}to{opacity:1;transform:none;}}
+
+/* ====== GLASS ====== */
+.glass{background:var(--glass);backdrop-filter:blur(24px) saturate(160%);-webkit-backdrop-filter:blur(24px) saturate(160%);border:1px solid var(--border);border-radius:var(--radius);position:relative;overflow:hidden;}
+.glass::before{content:'';position:absolute;inset:0;background:linear-gradient(135deg,rgba(255,255,255,0.055) 0%,transparent 55%);pointer-events:none;border-radius:inherit;}
+.glass-y{border-color:var(--border2);box-shadow:0 0 32px rgba(245,197,24,0.1),0 0 80px rgba(245,197,24,0.05);}
+.glass-g{border-color:rgba(0,230,118,0.22);box-shadow:0 0 32px rgba(0,230,118,0.09);}
+
+/* glow text */
+.glow-y{color:var(--yellow);text-shadow:0 0 16px rgba(245,197,24,0.65),0 0 40px rgba(245,197,24,0.3);}
+.glow-g{color:var(--green);text-shadow:0 0 16px rgba(0,230,118,0.65),0 0 40px rgba(0,230,118,0.25);}
+
+/* ====== NAV ====== */
+.nav{position:fixed;bottom:0;left:0;right:0;height:var(--nav-h);background:rgba(8,10,15,0.88);backdrop-filter:blur(30px) saturate(180%);-webkit-backdrop-filter:blur(30px) saturate(180%);border-top:1px solid var(--border);display:flex;z-index:100;padding-bottom:env(safe-area-inset-bottom,0);}
+.nav-item{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:5px;cursor:pointer;color:var(--text3);font-size:10px;font-weight:700;letter-spacing:.04em;transition:all .22s cubic-bezier(.4,0,.2,1);position:relative;padding:10px 0 6px;user-select:none;}
+.nav-item svg{width:23px;height:23px;transition:all .22s;}
+.nav-item.active{color:var(--yellow);}
+.nav-item.active svg{filter:drop-shadow(0 0 7px rgba(245,197,24,0.8));}
+.nav-item.active::before{content:'';position:absolute;top:0;left:20%;right:20%;height:2px;background:var(--yellow);border-radius:0 0 3px 3px;box-shadow:0 0 12px var(--yellow),0 0 24px rgba(245,197,24,0.45);}
+.nav-item:active{transform:scale(0.85);}
+
+/* ====== BUTTONS ====== */
+.btn{width:100%;border:none;border-radius:var(--radius2);padding:16px;font-size:15px;font-weight:700;cursor:pointer;display:flex;align-items:center;justify-content:center;gap:10px;font-family:'Space Grotesk',sans-serif;position:relative;overflow:hidden;transition:transform .15s,box-shadow .15s;letter-spacing:.02em;user-select:none;}
+.btn:active{transform:scale(0.95);}
+.btn-y{background:linear-gradient(135deg,var(--yellow),#d4a200);color:#000;box-shadow:0 4px 28px rgba(245,197,24,0.45),inset 0 1px 0 rgba(255,255,255,0.25);}
+.btn-y:active{box-shadow:0 2px 12px rgba(245,197,24,0.3);}
+.btn-g{background:linear-gradient(135deg,var(--green),#00c853);color:#000;box-shadow:0 4px 28px rgba(0,230,118,0.4);}
+.btn-save{background:rgba(245,197,24,0.08);border:1px solid var(--border2);color:var(--yellow);backdrop-filter:blur(10px);}
+.btn-save:active{background:rgba(245,197,24,0.14);}
+
+/* ripple */
+.rip-wrap{position:relative;overflow:hidden;}
+.ripple{position:absolute;border-radius:50%;background:rgba(245,197,24,0.2);transform:scale(0);animation:ripAnim .55s ease-out forwards;pointer-events:none;}
+@keyframes ripAnim{to{transform:scale(4.5);opacity:0;}}
+
+/* ====== PAGE HEADER ====== */
+.ph{margin-bottom:18px;padding-top:4px;}
+.ph-row{display:flex;align-items:center;gap:12px;margin-bottom:4px;}
+.ph-icon{width:46px;height:46px;border-radius:14px;display:flex;align-items:center;justify-content:center;background:var(--glass2);border:1px solid var(--border);}
+.ph-icon svg{width:24px;height:24px;}
+.ph h1{font-size:26px;font-weight:800;letter-spacing:-.02em;}
+.ph p{font-size:13px;color:var(--text2);margin-top:2px;}
+
+/* ====== HOME ====== */
+.profile-card{padding:26px 18px 22px;margin-bottom:12px;text-align:center;}
+.av-wrap{position:relative;display:inline-block;margin-bottom:14px;}
+.av{width:76px;height:76px;border-radius:50%;background:linear-gradient(135deg,rgba(245,197,24,0.2),rgba(245,197,24,0.04));border:2px solid rgba(245,197,24,0.4);display:flex;align-items:center;justify-content:center;font-size:28px;font-weight:800;color:var(--yellow);position:relative;z-index:1;box-shadow:0 0 30px rgba(245,197,24,0.25),0 0 60px rgba(245,197,24,0.08);}
+.av-ring{position:absolute;inset:-7px;border-radius:50%;border:1px solid rgba(245,197,24,0.22);animation:avSpin 8s linear infinite;}
+.av-ring::before{content:'';position:absolute;width:8px;height:8px;background:var(--yellow);border-radius:50%;top:-4px;left:50%;transform:translateX(-50%);box-shadow:0 0 10px var(--yellow);}
+@keyframes avSpin{to{transform:rotate(360deg);}}
+.uname{font-size:22px;font-weight:800;letter-spacing:-.01em;margin-bottom:10px;}
+.tags{display:flex;gap:8px;justify-content:center;flex-wrap:wrap;margin-bottom:20px;}
+.tag{padding:5px 14px;border-radius:30px;font-size:11px;font-weight:700;letter-spacing:.05em;display:flex;align-items:center;gap:5px;}
+.tag-r{background:rgba(245,197,24,0.1);border:1px solid rgba(245,197,24,0.28);color:var(--yellow);}
+.tag-t{background:var(--glass);border:1px solid var(--border);color:var(--text2);}
+.stat-grid{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:8px;}
+.sbox{padding:14px 10px;text-align:center;border-radius:18px;}
+.sbox .sv{font-size:19px;font-weight:800;margin-bottom:4px;}
+.sbox .srk{font-size:10px;font-weight:700;letter-spacing:.06em;background:rgba(245,197,24,0.1);color:var(--yellow2);padding:2px 8px;border-radius:20px;display:inline-block;margin-bottom:4px;}
+.sbox .slb{font-size:11px;color:var(--text2);display:flex;align-items:center;justify-content:center;gap:4px;}
+.swide{border-radius:18px;padding:14px;text-align:center;margin-top:0;}
+
+.mc{padding:17px;margin-bottom:10px;display:flex;align-items:center;gap:14px;cursor:pointer;border-radius:var(--radius);transition:transform .15s;user-select:none;}
+.mc:active{transform:scale(0.97);}
+.mc-icon{width:48px;height:48px;border-radius:16px;display:flex;align-items:center;justify-content:center;flex-shrink:0;}
+.mc-icon svg{width:26px;height:26px;}
+.mc h3{font-size:15px;font-weight:700;}
+.mc p{font-size:12px;color:var(--text2);margin-top:2px;}
+.mc-chev{margin-left:auto;color:var(--text3);}
+.mc-chev svg{width:18px;height:18px;}
+.mc-grid{display:grid;grid-template-columns:1fr 1fr;gap:8px;}
+.mcs{padding:18px 14px;cursor:pointer;border-radius:var(--radius);transition:transform .15s;user-select:none;}
+.mcs:active{transform:scale(0.95);}
+.mcs h3{font-size:14px;font-weight:700;margin-top:10px;}
+.mcs p{font-size:11px;color:var(--text2);margin-top:2px;}
+
+/* ====== RATES ====== */
+.rp{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:12px;}
+.rbox{padding:20px 14px;text-align:center;border-radius:var(--radius);cursor:pointer;transition:transform .15s;user-select:none;}
+.rbox:active{transform:scale(0.95);}
+.rbox .cn{font-size:12px;font-weight:700;letter-spacing:.08em;color:var(--text2);margin-bottom:6px;}
+.rbox .pr{font-size:27px;font-weight:800;letter-spacing:-.02em;}
+.rbox .pr .sy{font-size:16px;font-weight:600;color:var(--text2);}
+.dyn-title{font-size:11px;font-weight:700;letter-spacing:.1em;text-transform:uppercase;color:var(--text3);margin-bottom:10px;}
+.drow{display:flex;justify-content:space-between;align-items:center;padding:11px 0;border-bottom:1px solid rgba(255,255,255,0.04);}
+.drow:last-child{border-bottom:none;}
+.drow .dt{font-size:13px;color:var(--text2);}
+.drow .dv{font-size:13px;font-weight:700;color:var(--green);text-shadow:0 0 10px rgba(0,230,118,0.4);}
+.min-bar{display:flex;gap:10px;margin-top:10px;font-size:12px;color:var(--text2);background:var(--glass);border-radius:12px;padding:10px 14px;align-items:center;}
+.min-bar span{color:var(--yellow);font-weight:700;}
+
+.calc-title{font-size:14px;font-weight:700;margin-bottom:12px;display:flex;align-items:center;gap:8px;}
+.cf{display:flex;gap:8px;align-items:center;margin-bottom:8px;}
+.csel,.cinp{background:var(--glass2);border:1px solid var(--border);border-radius:14px;color:var(--text);padding:13px 14px;font-size:14px;font-weight:600;font-family:'Space Grotesk',sans-serif;outline:none;transition:border-color .2s,box-shadow .2s;}
+.csel{min-width:90px;}
+.cinp{flex:1;}
+.cinp:focus,.csel:focus{border-color:rgba(245,197,24,0.5);box-shadow:0 0 0 3px rgba(245,197,24,0.1);}
+.cres{font-size:14px;font-weight:800;color:var(--yellow);min-width:80px;text-align:right;text-shadow:0 0 12px rgba(245,197,24,0.5);white-space:nowrap;font-family:'JetBrains Mono',monospace;}
+
+/* ====== DEALS ====== */
+.sh{font-size:15px;font-weight:700;margin-bottom:14px;display:flex;align-items:center;justify-content:space-between;}
+.tog{width:46px;height:26px;background:var(--glass2);border:1px solid var(--border);border-radius:30px;position:relative;cursor:pointer;transition:all .25s;flex-shrink:0;}
+.tog.on{background:var(--green);border-color:var(--green);box-shadow:0 0 14px rgba(0,230,118,0.5);}
+.tog::after{content:'';position:absolute;width:20px;height:20px;background:#fff;border-radius:50%;top:2px;left:3px;transition:left .25s cubic-bezier(.4,0,.2,1);box-shadow:0 2px 6px rgba(0,0,0,0.3);}
+.tog.on::after{left:23px;}
+.fg{margin-bottom:12px;}
+.fl{font-size:12px;font-weight:700;color:var(--text2);letter-spacing:.04em;margin-bottom:6px;display:block;text-transform:uppercase;}
+.fi{width:100%;background:var(--glass2);border:1px solid var(--border);border-radius:14px;color:var(--text);padding:14px 16px;font-size:14px;font-weight:500;font-family:'Space Grotesk',sans-serif;outline:none;transition:border-color .2s,box-shadow .2s;}
+.fi:focus{border-color:rgba(245,197,24,0.5);box-shadow:0 0 0 3px rgba(245,197,24,0.1);}
+.fi::placeholder{color:var(--text3);}
+.cur-tabs{display:flex;background:var(--glass);border:1px solid var(--border);border-radius:18px;overflow:hidden;padding:3px;}
+.ct{flex:1;padding:12px;text-align:center;font-size:14px;font-weight:700;cursor:pointer;color:var(--text2);transition:all .2s;letter-spacing:.04em;border-radius:14px;user-select:none;}
+.ct.active{background:linear-gradient(135deg,var(--yellow),#d4a200);color:#000;box-shadow:0 4px 18px rgba(245,197,24,0.35);}
+
+/* ====== HISTORY ====== */
+.empty-wrap{display:flex;flex-direction:column;align-items:center;justify-content:center;padding:60px 20px;gap:16px;}
+.ei{width:80px;height:80px;border-radius:50%;background:var(--glass);border:1px solid var(--border);display:flex;align-items:center;justify-content:center;}
+.ei svg{width:36px;height:36px;color:var(--text3);}
+.et{font-size:17px;font-weight:700;color:var(--text2);}
+.es{font-size:13px;color:var(--text3);text-align:center;line-height:1.5;}
+
+/* ====== LOYALTY ====== */
+.ltabs{display:flex;gap:8px;margin-bottom:8px;}
+.ltab{flex:1;padding:14px 6px;border-radius:18px;display:flex;flex-direction:column;align-items:center;gap:6px;cursor:pointer;font-size:12px;font-weight:700;border:1px solid var(--border);background:var(--glass);color:var(--text2);transition:transform .2s;user-select:none;}
+.ltab svg{width:22px;height:22px;}
+.ltab:active{transform:scale(0.93);}
+.ltab.ly{border-color:rgba(245,197,24,0.3);color:var(--yellow);background:rgba(245,197,24,0.06);}
+.ltab.lg{border-color:rgba(0,230,118,0.3);color:var(--green);background:rgba(0,230,118,0.05);}
+.ltab.lr{border-color:rgba(255,23,68,0.3);color:var(--red);background:rgba(255,23,68,0.05);}
+.boost-card{padding:18px;border-radius:var(--radius);margin-bottom:10px;}
+.bh{display:flex;align-items:center;justify-content:space-between;margin-bottom:10px;}
+.bl{font-size:16px;font-weight:800;letter-spacing:.05em;color:var(--yellow);text-shadow:0 0 20px rgba(245,197,24,0.55);}
+.bs{font-size:11px;font-weight:700;letter-spacing:.06em;background:rgba(255,23,68,0.12);color:var(--red);border:1px solid rgba(255,23,68,0.25);border-radius:20px;padding:4px 12px;}
+.bpb{width:100%;height:6px;background:rgba(255,255,255,0.05);border-radius:6px;overflow:hidden;margin:10px 0;}
+.bpf{height:100%;width:0%;background:linear-gradient(90deg,var(--yellow),var(--yellow2));border-radius:6px;box-shadow:0 0 10px rgba(245,197,24,0.55);transition:width 1.2s cubic-bezier(.4,0,.2,1);}
+.bnum{font-size:13px;color:var(--text2);margin-bottom:4px;}
+.bnum strong{color:var(--text);}
+.bhint{font-size:12px;color:var(--text3);line-height:1.6;border-top:1px solid var(--border);padding-top:12px;margin-top:8px;}
+.prow{display:flex;gap:8px;}
+.pi{flex:1;background:var(--glass2);border:1px solid var(--border);border-radius:14px;color:var(--text);padding:14px 16px;font-size:13px;font-weight:700;font-family:'Space Grotesk',sans-serif;outline:none;letter-spacing:.1em;text-transform:uppercase;transition:border-color .2s,box-shadow .2s;}
+.pi:focus{border-color:rgba(245,197,24,0.5);box-shadow:0 0 0 3px rgba(245,197,24,0.1);}
+.pi::placeholder{color:var(--text3);letter-spacing:.05em;}
+.pb{background:linear-gradient(135deg,var(--yellow),#d4a200);color:#000;border:none;border-radius:14px;padding:14px 18px;font-size:13px;font-weight:800;cursor:pointer;font-family:'Space Grotesk',sans-serif;white-space:nowrap;box-shadow:0 4px 20px rgba(245,197,24,0.3);transition:transform .15s;user-select:none;}
+.pb:active{transform:scale(0.93);}
+
+/* ====== MODAL ====== */
+.mover{position:fixed;inset:0;background:rgba(0,0,0,0.68);backdrop-filter:blur(10px);z-index:200;display:flex;align-items:flex-end;opacity:0;pointer-events:none;transition:opacity .28s;}
+.mover.open{opacity:1;pointer-events:all;}
+.mbox{width:100%;background:rgba(11,13,21,0.98);backdrop-filter:blur(40px);border-top-left-radius:28px;border-top-right-radius:28px;padding:20px 18px 40px;border:1px solid var(--border);border-bottom:none;transform:translateY(100%);transition:transform .35s cubic-bezier(.34,1.15,.64,1);box-shadow:0 -20px 60px rgba(0,0,0,0.5);}
+.mover.open .mbox{transform:translateY(0);}
+.mdrag{width:44px;height:4px;background:var(--border);border-radius:2px;margin:0 auto 22px;}
+.mtitle{font-size:20px;font-weight:800;margin-bottom:18px;display:flex;align-items:center;gap:10px;}
+.aw{position:relative;margin-bottom:14px;}
+.ai{width:100%;background:rgba(245,197,24,0.04);border:1.5px solid rgba(245,197,24,0.3);border-radius:18px;color:var(--text);padding:20px 70px 20px 18px;font-size:28px;font-weight:800;font-family:'JetBrains Mono',monospace;outline:none;transition:border-color .2s,box-shadow .2s;}
+.ai:focus{border-color:var(--yellow);box-shadow:0 0 0 4px rgba(245,197,24,0.1),0 0 30px rgba(245,197,24,0.12);}
+.acur{position:absolute;right:18px;top:50%;transform:translateY(-50%);font-size:14px;font-weight:800;color:var(--yellow);letter-spacing:.05em;}
+.igrid{background:var(--glass);border:1px solid var(--border);border-radius:16px;padding:14px;margin-bottom:14px;}
+.irow{display:flex;justify-content:space-between;padding:6px 0;}
+.irow:not(:last-child){border-bottom:1px solid rgba(255,255,255,0.04);}
+.irow .il{font-size:13px;color:var(--text2);}
+.irow .iv{font-size:13px;font-weight:700;font-family:'JetBrains Mono',monospace;}
+.irow .iv.g{color:var(--green);text-shadow:0 0 10px rgba(0,230,118,0.35);}
+.irow .iv.y{color:var(--yellow);}
+
+/* ====== SECTION LABEL ====== */
+.slabel{font-size:11px;font-weight:700;letter-spacing:.1em;text-transform:uppercase;color:var(--text3);margin:14px 0 8px 4px;}
+
+/* ====== TOAST ====== */
+.toast{position:fixed;top:24px;left:50%;transform:translateX(-50%) translateY(-100px);border-radius:30px;padding:12px 24px;font-size:14px;font-weight:700;letter-spacing:.02em;z-index:999;white-space:nowrap;transition:transform .38s cubic-bezier(.34,1.3,.64,1);pointer-events:none;}
+.toast.show{transform:translateX(-50%) translateY(0);}
+.toast.success{background:rgba(0,230,118,0.13);border:1px solid rgba(0,230,118,0.4);color:var(--green);backdrop-filter:blur(20px);box-shadow:0 4px 24px rgba(0,230,118,0.18);}
+.toast.error{background:rgba(255,23,68,0.13);border:1px solid rgba(255,23,68,0.4);color:var(--red);backdrop-filter:blur(20px);box-shadow:0 4px 24px rgba(255,23,68,0.18);}
+
+::-webkit-scrollbar{width:3px;}
+::-webkit-scrollbar-thumb{background:var(--border);border-radius:3px;}
+</style>
+</head>
+<body>
+
+<!-- BG -->
+<div class="bg-canvas">
+  <div class="bg-grid"></div>
+  <div class="orb orb1"></div>
+  <div class="orb orb2"></div>
+  <div class="orb orb3"></div>
+  <div class="orb orb4"></div>
+  <div id="sc"></div>
+</div>
+
+<!-- ========= HOME ========= -->
+<div class="page active" id="page-home">
+
+  <div class="profile-card glass glass-y">
+    <div class="av-wrap">
+      <div class="av-ring"></div>
+      <div class="av" id="avatarLetter">K</div>
+    </div>
+    <div class="uname" id="displayName">kez</div>
+    <div class="tags">
+      <div class="tag tag-r">
+        <svg width="12" height="12" viewBox="0 0 24 24" fill="currentColor"><path d="M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01L12 2z"/></svg>
+        НОВИЧОК
+      </div>
+      <div class="tag tag-t">
+        <svg width="12" height="12" viewBox="0 0 24 24" fill="currentColor"><path d="M16 11c1.66 0 3-1.34 3-3s-1.34-3-3-3-3 1.34-3 3 1.34 3 3 3zm-8 0c1.66 0 3-1.34 3-3S9.66 5 8 5 5 6.34 5 8s1.34 3 3 3zm0 2c-2.33 0-7 1.17-7 3.5V19h14v-2.5c0-2.33-4.67-3.5-7-3.5zm8 0c-.29 0-.62.02-.97.05 1.16.84 1.97 1.97 1.97 3.45V19h6v-2.5c0-2.33-4.67-3.5-7-3.5z"/></svg>
+        Всего: <strong id="totalUsers" style="color:var(--text);margin-left:2px">3215</strong>
+      </div>
+    </div>
+
+    <div class="stat-grid">
+      <div class="sbox glass">
+        <div class="sv">0</div>
+        <div class="srk">ТОП-1167</div>
+        <div class="slb">
+          <svg width="11" height="11" viewBox="0 0 24 24" fill="currentColor"><path d="M12 4V1L8 5l4 4V6c3.31 0 6 2.69 6 6 0 1.01-.25 1.97-.7 2.8l1.46 1.46C19.54 15.03 20 13.57 20 12c0-4.42-3.58-8-8-8zm0 14c-3.31 0-6-2.69-6-6 0-1.01.25-1.97.7-2.8L5.24 7.74C4.46 8.97 4 10.43 4 12c0 4.42 3.58 8 8 8v3l4-4-4-4v3z"/></svg>
+          Обмены
+        </div>
+      </div>
+      <div class="sbox glass">
+        <div class="sv">0 ₽</div>
+        <div class="srk">ТОП-1134</div>
+        <div class="slb">
+          <svg width="11" height="11" viewBox="0 0 24 24" fill="currentColor"><path d="M3.5 18.49l6-6.01 4 4L22 6.92l-1.41-1.41-7.09 7.97-4-4L2 16.99z"/></svg>
+          Оборот
+        </div>
+      </div>
+    </div>
+    <div class="stat-grid" style="margin-top:8px">
+      <div class="sbox glass">
+        <div class="sv">0</div>
+        <div class="srk">ТОП-322</div>
+        <div class="slb">
+          <svg width="11" height="11" viewBox="0 0 24 24" fill="currentColor"><path d="M16 11c1.66 0 3-1.34 3-3s-1.34-3-3-3-3 1.34-3 3 1.34 3 3 3zm-8 0c1.66 0 3-1.34 3-3S9.66 5 8 5 5 6.34 5 8s1.34 3 3 3zm0 2c-2.33 0-7 1.17-7 3.5V19h14v-2.5c0-2.33-4.67-3.5-7-3.5zm8 0c-.29 0-.62.02-.97.05 1.16.84 1.97 1.97 1.97 3.45V19h6v-2.5c0-2.33-4.67-3.5-7-3.5z"/></svg>
+          Рефералы
+        </div>
+      </div>
+      <div class="sbox glass">
+        <div class="sv">0 ₽</div>
+        <div class="srk">ТОП-205</div>
+        <div class="slb">
+          <svg width="11" height="11" viewBox="0 0 24 24" fill="currentColor"><path d="M11.8 10.9c-2.27-.59-3-1.2-3-2.15 0-1.09 1.01-1.85 2.7-1.85 1.78 0 2.44.85 2.5 2.1h2.21c-.07-1.72-1.12-3.3-3.21-3.81V3h-3v2.16c-1.94.42-3.5 1.68-3.5 3.61 0 2.31 1.91 3.46 4.7 4.13 2.5.6 3 1.48 3 2.41 0 .69-.49 1.79-2.7 1.79-2.06 0-2.87-.92-2.98-2.1h-2.2c.12 2.19 1.76 3.42 3.68 3.83V21h3v-2.15c1.95-.37 3.5-1.5 3.5-3.55 0-2.84-2.43-3.81-4.7-4.4z"/></svg>
+          Реф.доход
+        </div>
+      </div>
+    </div>
+    <div class="swide glass" style="margin-top:8px;border-radius:18px;padding:14px;text-align:center">
+      <div class="sv">0 ₽</div>
+      <div class="srk" style="margin:5px 0">ТОП-106</div>
+      <div class="slb" style="justify-content:center">
+        <svg width="11" height="11" viewBox="0 0 24 24" fill="currentColor"><path d="M11.99 2C6.47 2 2 6.48 2 12s4.47 10 9.99 10C17.52 22 22 17.52 22 12S17.52 2 11.99 2zM12 20c-4.42 0-8-3.58-8-8s3.58-8 8-8 8 3.58 8 8-3.58 8-8 8zm.5-13H11v6l5.25 3.15.75-1.23-4.5-2.67V7z"/></svg>
+        Оборот за 24 часа
+      </div>
+    </div>
+  </div>
+
+  <div class="slabel">Помощь</div>
+  <div class="mc glass rip-wrap" onclick="addRipple(event,this);showToast('Поддержка...','success')">
+    <div class="mc-icon" style="background:rgba(245,197,24,0.09);border:1px solid rgba(245,197,24,0.2)">
+      <svg viewBox="0 0 24 24" fill="none" stroke="var(--yellow)" stroke-width="2" stroke-linecap="round"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>
+    </div>
+    <div><h3>Поддержка</h3><p>Связаться с нами</p></div>
+    <div class="mc-chev"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 18l6-6-6-6"/></svg></div>
+  </div>
+
+  <div class="mc-grid">
+    <div class="mcs glass rip-wrap" onclick="addRipple(event,this);showToast('Отзывы...','success')">
+      <div class="mc-icon" style="background:rgba(245,197,24,0.09);border:1px solid rgba(245,197,24,0.2);width:40px;height:40px;border-radius:12px">
+        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="var(--yellow)" stroke-width="2" stroke-linecap="round"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg>
+      </div>
+      <h3>Отзывы</h3><p>Читайте отзывы</p>
+    </div>
+    <div class="mcs glass rip-wrap" onclick="addRipple(event,this);showToast('Канал...','success')">
+      <div class="mc-icon" style="background:rgba(0,230,118,0.07);border:1px solid rgba(0,230,118,0.18);width:40px;height:40px;border-radius:12px">
+        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="var(--green)" stroke-width="2" stroke-linecap="round"><path d="M22 2L11 13"/><polygon points="22 2 15 22 11 13 2 9 22 2"/></svg>
+      </div>
+      <h3>Канал</h3><p>Новости и акции</p>
+    </div>
+  </div>
+</div>
+
+<!-- ========= RATES ========= -->
+<div class="page" id="page-rates">
+  <div class="ph">
+    <div class="ph-row">
+      <div class="ph-icon"><svg viewBox="0 0 24 24" fill="none" stroke="var(--yellow)" stroke-width="2" stroke-linecap="round"><polyline points="22 7 13.5 15.5 8.5 10.5 2 17"/><polyline points="16 7 22 7 22 13"/></svg></div>
+      <div><h1>Курсы</h1><p>Актуальные курсы обмена криптовалют</p></div>
+    </div>
+  </div>
+
+  <div class="glass glass-y" style="padding:18px;margin-bottom:10px">
+    <div class="dyn-title">Курсы продажи</div>
+    <div class="rp">
+      <div class="rbox glass rip-wrap" onclick="addRipple(event,this)">
+        <div class="cn">USDT</div>
+        <div class="pr glow-y">86.50 <span class="sy">₽</span></div>
+      </div>
+      <div class="rbox glass rip-wrap" onclick="addRipple(event,this)">
+        <div class="cn">TON</div>
+        <div class="pr glow-g">107.13 <span class="sy">₽</span></div>
+      </div>
+    </div>
+    <div class="dyn-title">Динамический курс USDT</div>
+    <div class="drow"><span class="dt">до 23$</span><span class="dv">84,77 ₽</span></div>
+    <div class="drow"><span class="dt">23 – 34$</span><span class="dv">85,64 ₽</span></div>
+    <div class="drow"><span class="dt">34 – 150$</span><span class="dv">86,50 ₽</span></div>
+    <div class="drow"><span class="dt">150 – 300$</span><span class="dv">86,93 ₽</span></div>
+    <div class="drow"><span class="dt">300$+</span><span class="dv">87,36 ₽</span></div>
+    <div class="min-bar">
+      <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor" style="color:var(--yellow);flex-shrink:0"><path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm1 15h-2v-6h2v6zm0-8h-2V7h2v2z"/></svg>
+      Мин. USDT: <span>12.27</span> &nbsp;|&nbsp; Мин. TON: <span>9.71</span>
+    </div>
+  </div>
+
+  <div class="glass" style="padding:18px">
+    <div class="calc-title">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="var(--yellow)" stroke-width="2" stroke-linecap="round"><rect x="4" y="2" width="16" height="20" rx="3"/><line x1="8" y1="7" x2="16" y2="7"/><line x1="8" y1="11" x2="16" y2="11"/><line x1="8" y1="15" x2="12" y2="15"/></svg>
+      Калькулятор
+    </div>
+    <div class="cf">
+      <select class="csel" id="calcCoin" onchange="calcUpdate()"><option value="usdt">USDT</option><option value="ton">TON</option></select>
+      <input type="number" class="cinp" id="calcCrypto" placeholder="Сумма крипто" oninput="calcFromCrypto()">
+      <div class="cres" id="calcResultRub">= 0 ₽</div>
+    </div>
+    <div class="cf">
+      <input type="number" class="cinp" id="calcRub" placeholder="Сумма в ₽" oninput="calcFromRub()" style="flex:1">
+      <div class="cres" id="calcResultCrypto">= 0.00</div>
+    </div>
+  </div>
+</div>
+
+<!-- ========= DEALS ========= -->
+<div class="page" id="page-deals">
+  <div class="ph">
+    <div class="ph-row">
+      <div class="ph-icon"><svg viewBox="0 0 24 24" fill="none" stroke="var(--green)" stroke-width="2" stroke-linecap="round"><rect x="2" y="3" width="20" height="14" rx="3"/><line x1="8" y1="21" x2="16" y2="21"/><line x1="12" y1="17" x2="12" y2="21"/></svg></div>
+      <div><h1>Сделки</h1><p>Реквизиты и подача заявок</p></div>
+    </div>
+  </div>
+
+  <button class="btn btn-y rip-wrap" onclick="addRipple(event,this);openModal()" style="margin-bottom:14px">
+    <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor"><path d="M11.8 10.9c-2.27-.59-3-1.2-3-2.15 0-1.09 1.01-1.85 2.7-1.85 1.78 0 2.44.85 2.5 2.1h2.21c-.07-1.72-1.12-3.3-3.21-3.81V3h-3v2.16c-1.94.42-3.5 1.68-3.5 3.61 0 2.31 1.91 3.46 4.7 4.13 2.5.6 3 1.48 3 2.41 0 .69-.49 1.79-2.7 1.79-2.06 0-2.87-.92-2.98-2.1h-2.2c.12 2.19 1.76 3.42 3.68 3.83V21h3v-2.15c1.95-.37 3.5-1.5 3.5-3.55 0-2.84-2.43-3.81-4.7-4.4z"/></svg>
+    Купить USDT
+  </button>
+
+  <div class="glass" style="padding:18px;margin-bottom:10px">
+    <div class="sh">
+      <span>Реквизиты <span style="color:var(--text3);font-size:12px">(@kezualo)</span></span>
+      <div class="tog" id="reqToggle" onclick="toggleReq()"></div>
+    </div>
+    <div class="fg"><label class="fl">Телефон</label><input type="tel" class="fi" placeholder="+7, 8 или 9..." id="phoneInput"></div>
+    <div class="fg"><label class="fl">ФИО</label><input type="text" class="fi" placeholder="Иван Иванов" id="nameInput"></div>
+    <div class="fg"><label class="fl">Карта <span style="color:var(--text3)">(необязательно)</span></label><input type="text" class="fi" placeholder="0000 0000 0000 0000" id="cardInput" maxlength="19" oninput="formatCard(this)"></div>
+    <div class="fg"><label class="fl">Банк</label><input type="text" class="fi" placeholder="Сбербанк" id="bankInput"></div>
+    <button class="btn btn-save rip-wrap" onclick="addRipple(event,this);saveReqs()" style="margin-top:4px">
+      <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"/><polyline points="17 21 17 13 7 13 7 21"/><polyline points="7 3 7 8 15 8"/></svg>
+      Сохранить
+    </button>
+  </div>
+
+  <div class="glass" style="padding:18px">
+    <div class="sh" style="margin-bottom:12px"><span>Валюта для продажи</span></div>
+    <div class="cur-tabs">
+      <div class="ct" id="btnTon" onclick="selectCurrency('ton')">TON</div>
+      <div class="ct active" id="btnUsdt" onclick="selectCurrency('usdt')">USDT</div>
+    </div>
+    <div style="font-size:12px;color:var(--text2);margin-top:10px;display:flex;align-items:center;gap:6px">
+      <svg width="13" height="13" viewBox="0 0 24 24" fill="currentColor" style="color:var(--yellow)"><path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm1 15h-2v-6h2v6zm0-8h-2V7h2v2z"/></svg>
+      <span id="minLabel">Мин. USDT: 12.27</span>
+    </div>
+  </div>
+</div>
+
+<!-- ========= HISTORY ========= -->
+<div class="page" id="page-history">
+  <div class="ph">
+    <div class="ph-row">
+      <div class="ph-icon"><svg viewBox="0 0 24 24" fill="none" stroke="var(--yellow)" stroke-width="2" stroke-linecap="round"><path d="M13 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9z"/><polyline points="13 2 13 9 20 9"/></svg></div>
+      <div><h1>История</h1><p>Все заявки и их статусы</p></div>
+    </div>
+  </div>
+  <div class="glass" style="padding:0 0 10px">
+    <div style="padding:16px;border-bottom:1px solid var(--border);font-size:15px;font-weight:700">История обменов</div>
+    <div class="empty-wrap">
+      <div class="ei"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><path d="M22 12h-4l-3 9L9 3l-3 9H2"/></svg></div>
+      <div class="et">Пока нет заявок</div>
+      <div class="es">Ваши обмены появятся здесь<br>после первой сделки</div>
+    </div>
+  </div>
+</div>
+
+<!-- ========= LOYALTY ========= -->
+<div class="page" id="page-loyalty">
+  <div class="ph">
+    <div class="ph-row">
+      <div class="ph-icon"><svg viewBox="0 0 24 24" fill="none" stroke="var(--yellow)" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="8" r="6"/><path d="M15.477 12.89L17 22l-5-3-5 3 1.523-9.11"/></svg></div>
+      <div><h1>Лояльность</h1><p>BOOST, рейтинг и рефералы</p></div>
+    </div>
+  </div>
+
+  <div class="ltabs">
+    <div class="ltab ly rip-wrap" onclick="addRipple(event,this);showToast('Рейтинг','success')">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 9H4.5a2.5 2.5 0 0 1 0-5H6"/><path d="M18 9h1.5a2.5 2.5 0 0 0 0-5H18"/><path d="M4 22h16"/><path d="M10 14.66V17c0 .55-.47.98-.97 1.21C7.85 18.75 7 20.24 7 22"/><path d="M14 14.66V17c0 .55.47.98.97 1.21C16.15 18.75 17 20.24 17 22"/><path d="M18 2H6v7a6 6 0 0 0 12 0V2z"/></svg>
+      Рейтинг
+    </div>
+    <div class="ltab lg rip-wrap" onclick="addRipple(event,this);showToast('Рефералы','success')">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
+      Рефералы
+    </div>
+    <div class="ltab lr rip-wrap" onclick="addRipple(event,this);showToast('Конкурсы','success')">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg>
+      Конкурсы
+    </div>
+  </div>
+
+  <div class="boost-card glass glass-y">
+    <div class="bh">
+      <div class="bl">⚡ BOOST</div>
+      <div class="bs">Неактивен</div>
+    </div>
+    <div class="bnum">7 дней: <strong>0 ₽</strong> / 200 000 ₽</div>
+    <div class="bpb"><div class="bpf" id="boostFill"></div></div>
+    <div class="bnum">До активации: <span style="color:var(--yellow);font-weight:700">200 000 ₽</span></div>
+    <div class="bhint">При обороте 200 000 ₽ за 7 дней — BOOST удваивает прибавку к курсу в верхних диапазонах.</div>
+  </div>
+
+  <div class="glass" style="padding:18px">
+    <div style="font-size:15px;font-weight:700;margin-bottom:12px;display:flex;align-items:center;gap:8px">
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="var(--yellow)" stroke-width="2" stroke-linecap="round"><path d="M20.59 13.41l-7.17 7.17a2 2 0 0 1-2.83 0L2 12V2h10l8.59 8.59a2 2 0 0 1 0 2.82z"/><line x1="7" y1="7" x2="7.01" y2="7"/></svg>
+      Промокод
+    </div>
+    <div class="prow">
+      <input type="text" class="pi" placeholder="ПРОМОКОД" id="promoInput">
+      <button class="pb" onclick="activatePromo()">Активировать</button>
+    </div>
+  </div>
+</div>
+
+<!-- ========= NAV ========= -->
+<nav class="nav">
+  <div class="nav-item active" onclick="navigate('home',this)">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><polyline points="9 22 9 12 15 12 15 22"/></svg>
+    Главная
+  </div>
+  <div class="nav-item" onclick="navigate('rates',this)">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><polyline points="22 7 13.5 15.5 8.5 10.5 2 17"/><polyline points="16 7 22 7 22 13"/></svg>
+    Курсы
+  </div>
+  <div class="nav-item" onclick="navigate('deals',this)">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="1" y="4" width="22" height="16" rx="3"/><line x1="1" y1="10" x2="23" y2="10"/></svg>
+    Сделки
+  </div>
+  <div class="nav-item" onclick="navigate('history',this)">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M13 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9z"/><polyline points="13 2 13 9 20 9"/></svg>
+    История
+  </div>
+  <div class="nav-item" onclick="navigate('loyalty',this)">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="8" r="6"/><path d="M15.477 12.89L17 22l-5-3-5 3 1.523-9.11"/></svg>
+    Лояльность
+  </div>
+</nav>
+
+<!-- ========= MODAL ========= -->
+<div class="mover" id="buyModal" onclick="closeModalOutside(event)">
+  <div class="mbox">
+    <div class="mdrag"></div>
+    <div class="mtitle">
+      <svg width="24" height="24" viewBox="0 0 24 24" fill="var(--yellow)"><path d="M11.8 10.9c-2.27-.59-3-1.2-3-2.15 0-1.09 1.01-1.85 2.7-1.85 1.78 0 2.44.85 2.5 2.1h2.21c-.07-1.72-1.12-3.3-3.21-3.81V3h-3v2.16c-1.94.42-3.5 1.68-3.5 3.61 0 2.31 1.91 3.46 4.7 4.13 2.5.6 3 1.48 3 2.41 0 .69-.49 1.79-2.7 1.79-2.06 0-2.87-.92-2.98-2.1h-2.2c.12 2.19 1.76 3.42 3.68 3.83V21h3v-2.15c1.95-.37 3.5-1.5 3.5-3.55 0-2.84-2.43-3.81-4.7-4.4z"/></svg>
+      Купить USDT
+    </div>
+    <div class="aw">
+      <input type="number" class="ai" id="buyAmount" placeholder="0" oninput="updateBuyCalc()">
+      <div class="acur">USDT</div>
+    </div>
+    <div class="igrid">
+      <div class="irow"><span class="il">Курс</span><span class="iv y" id="modalRate">86.50 ₽</span></div>
+      <div class="irow"><span class="il">К оплате</span><span class="iv g" id="modalTotal">0.00 ₽</span></div>
+      <div class="irow"><span class="il">Минимум</span><span class="iv">12.27 USDT</span></div>
+    </div>
+    <div class="fg">
+      <label class="fl">USDT-кошелёк (TRC20)</label>
+      <input type="text" class="fi" placeholder="TXxxxxxxxxxxxxxxxxxxxx" id="walletInput" style="font-size:12px;font-family:'JetBrains Mono',monospace">
+    </div>
+    <button class="btn btn-g rip-wrap" onclick="addRipple(event,this);confirmBuy()">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><polyline points="20 6 9 17 4 12"/></svg>
+      Подтвердить заявку
+    </button>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+// Telegram
+const tg=window.Telegram?.WebApp;
+if(tg){tg.ready();tg.expand();}
+const u=tg?.initDataUnsafe?.user;
+if(u){document.getElementById('displayName').textContent=u.username||u.first_name||'User';document.getElementById('avatarLetter').textContent=(u.first_name||'U')[0].toUpperCase();}
+
+// Stars
+const sc=document.getElementById('sc');
+for(let i=0;i<60;i++){const s=document.createElement('div');s.className='star';const z=Math.random()*2+1;s.style.cssText=`width:${z}px;height:${z}px;top:${Math.random()*100}%;left:${Math.random()*100}%;--dur:${2+Math.random()*4}s;--dly:-${Math.random()*6}s;`;sc.appendChild(s);}
+
+// Nav
+function navigate(p,el){
+  document.querySelectorAll('.page').forEach(x=>x.classList.remove('active'));
+  document.querySelectorAll('.nav-item').forEach(x=>x.classList.remove('active'));
+  document.getElementById('page-'+p).classList.add('active');
+  el.classList.add('active');
+  tg?.HapticFeedback?.impactOccurred('light');
+}
+
+// Ripple
+function addRipple(e,el){
+  const r=el.getBoundingClientRect();
+  const rp=document.createElement('div');rp.className='ripple';
+  const sz=Math.max(r.width,r.height);
+  rp.style.cssText=`width:${sz}px;height:${sz}px;left:${e.clientX-r.left-sz/2}px;top:${e.clientY-r.top-sz/2}px`;
+  el.appendChild(rp);setTimeout(()=>rp.remove(),600);
+}
+
+// Rates
+const rates={usdt:86.50,ton:107.13};
+const dyn={usdt:[[0,23,84.77],[23,34,85.64],[34,150,86.50],[150,300,86.93],[300,Infinity,87.36]],ton:[[0,Infinity,107.13]]};
+function getRate(coin,amt){for(const[a,b,r]of(dyn[coin]||dyn.usdt))if(amt>=a&&amt<b)return r;return rates[coin];}
+function calcFromCrypto(){const c=document.getElementById('calcCoin').value,a=parseFloat(document.getElementById('calcCrypto').value)||0;document.getElementById('calcResultRub').textContent='= '+(a*getRate(c,a)).toFixed(2)+' ₽';document.getElementById('calcRub').value='';document.getElementById('calcResultCrypto').textContent='= 0.00';}
+function calcFromRub(){const c=document.getElementById('calcCoin').value,r=parseFloat(document.getElementById('calcRub').value)||0;document.getElementById('calcResultCrypto').textContent='= '+(r/rates[c]).toFixed(4);document.getElementById('calcCrypto').value='';document.getElementById('calcResultRub').textContent='= 0 ₽';}
+function calcUpdate(){document.getElementById('calcCrypto').value='';document.getElementById('calcRub').value='';document.getElementById('calcResultRub').textContent='= 0 ₽';document.getElementById('calcResultCrypto').textContent='= 0.00';}
+
+// Currency
+function selectCurrency(c){document.getElementById('btnTon').classList.toggle('active',c==='ton');document.getElementById('btnUsdt').classList.toggle('active',c==='usdt');document.getElementById('minLabel').textContent=c==='usdt'?'Мин. USDT: 12.27':'Мин. TON: 9.71';}
+
+// Toggle
+function toggleReq(){const t=document.getElementById('reqToggle');t.classList.toggle('on');tg?.HapticFeedback?.impactOccurred('medium');}
+
+// Card format
+function formatCard(el){let v=el.value.replace(/\D/g,'').slice(0,16);el.value=v.replace(/(.{4})/g,'$1 ').trim();}
+
+// Save
+function saveReqs(){
+  if(!document.getElementById('phoneInput').value||!document.getElementById('nameInput').value){showToast('Заполните телефон и ФИО','error');return;}
+  tg?.HapticFeedback?.notificationOccurred('success');showToast('✓ Реквизиты сохранены','success');
+}
+
+// Modal
+function openModal(){document.getElementById('buyModal').classList.add('open');}
+function closeModal(){document.getElementById('buyModal').classList.remove('open');}
+function closeModalOutside(e){if(e.target===document.getElementById('buyModal'))closeModal();}
+function updateBuyCalc(){const a=parseFloat(document.getElementById('buyAmount').value)||0,r=getRate('usdt',a);document.getElementById('modalRate').textContent=r.toFixed(2)+' ₽';document.getElementById('modalTotal').textContent=(a*r).toFixed(2)+' ₽';}
+function confirmBuy(){
+  const a=parseFloat(document.getElementById('buyAmount').value)||0,w=document.getElementById('walletInput').value.trim();
+  if(a<12.27){showToast('Минимум 12.27 USDT','error');return;}
+  if(!w){showToast('Введите кошелёк','error');return;}
+  closeModal();tg?.HapticFeedback?.notificationOccurred('success');showToast('✓ Заявка отправлена','success');
+  navigate('history',document.querySelectorAll('.nav-item')[3]);
+}
+
+// Promo
+function activatePromo(){
+  const c=document.getElementById('promoInput').value.trim();
+  if(!c){showToast('Введите промокод','error');return;}
+  tg?.HapticFeedback?.notificationOccurred('error');showToast('Промокод не найден','error');
+  document.getElementById('promoInput').value='';
+}
+
+// Toast
+function showToast(msg,type='success'){
+  const t=document.getElementById('toast');t.textContent=msg;t.className='toast '+type+' show';
+  clearTimeout(t._t);t._t=setTimeout(()=>t.classList.remove('show'),2600);
+}
+</script>
+</body>
+</html>
